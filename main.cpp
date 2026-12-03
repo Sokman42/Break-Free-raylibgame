@@ -54,14 +54,17 @@ int main(void)
     //Room images - using texture because we eventually load to texture from image to draw
     //tried to make this simpler for myself - can be changed if needed
     Texture2D texRoom = LoadTexture("assets/imgs/room.png");
+    Texture2D texCarpet = LoadTexture("assets/imgs/carpet.png");
+    Texture2D texCarpetUp = LoadTexture("assets/imgs/carpet2.png");
     Texture2D texDoor = LoadTexture("assets/imgs/door.png");
     Texture2D texSafe = LoadTexture("assets/imgs/locker.png");
     Texture2D texElectricalBox = LoadTexture("assets/imgs/electrical.png");
     Texture2D texLightFixture = LoadTexture("assets/imgs/fixture.png");
-    Texture2D texCeilingScratch = LoadTexture("assets/imgs/ceiling.png");
+    //Texture2D texCeilingScratch = LoadTexture("assets/imgs/ceiling.png");
 
     //rectangle placements
-    Rectangle ceilingRec = {475.0f, 28.0f, 85.0f, 34.0f};
+    //Rectangle ceilingRec = {475.0f, 28.0f, 85.0f, 34.0f};
+    Rectangle carpetRec = {0.0f, 420.0f, 800.0f, 180.0f};
     Rectangle electricalRec = {185.0f, 232.0f, 82.0f, 102.0f};
     Rectangle doorRec = {345.0f, 235.0f, 110.0f, 210.0f};
     Rectangle fixtureRec = {370.0f, 116.0f, 50.0f, 65.0f};
@@ -69,7 +72,10 @@ int main(void)
     Rectangle wallTextRec = {460.0f, 350.0f, 120.0f, 40.0f};
 
     //to test displaying code when bulb's on
-    bool bulbOn = false;
+    bool bulbOn = true;
+
+    //to test changing carpet image when carpet clicked
+    bool carpetTouched = false;
 
     //start on logo load screen
     GameScreen currentScreen = LOGO;
@@ -112,6 +118,15 @@ int main(void)
             //Load gameplay screen. Handle timer, and all game logic
             case GAMEPLAY:
             {
+
+                //
+                if (!carpetTouched && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    if (CheckCollisionPointRec(mousePosition, carpetRec)) {
+                        carpetTouched = true;
+
+                        //logic for adding pole to inventory or making pole visible
+                    }
+                }
 
                 //Determine if time ran out or if user opens door, decide on ending screen
                 if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -184,10 +199,15 @@ int main(void)
                     //change room color with bulbOn
                     Color roomTint = bulbOn ? WHITE : GRAY;
 
+                    //carpet image
+                    Texture2D activeCarpet = carpetTouched ? texCarpetUp : texCarpet;
+
                     if (texRoom.id > 0) 
                         DrawTexturePro(texRoom, {0.0f, 0.0f, (float)texRoom.width, (float)texRoom.height}, {0.0f, 0.0f, (float)screenWidth, (float)screenHeight}, {0.0f, 0.0f}, 0.0f, roomTint);
-                    if (texCeilingScratch.id > 0) 
-                        DrawTexturePro(texCeilingScratch, {0.0f, 0.0f, (float)texCeilingScratch.width, (float)texCeilingScratch.height}, ceilingRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (activeCarpet.id > 0) 
+                        DrawTexturePro(activeCarpet, {0.0f, 0.0f, (float)activeCarpet.width, (float)activeCarpet.height}, carpetRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    //if (texCeilingScratch.id > 0) 
+                    //    DrawTexturePro(texCeilingScratch, {0.0f, 0.0f, (float)texCeilingScratch.width, (float)texCeilingScratch.height}, ceilingRec, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (texSafe.id > 0) 
                         DrawTexturePro(texSafe, {0.0f, 0.0f, (float)texSafe.width, (float)texSafe.height}, lockerRec, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (texElectricalBox.id > 0) 
@@ -196,6 +216,18 @@ int main(void)
                         DrawTexturePro(texLightFixture, {0.0f, 0.0f, (float)texLightFixture.width, (float)texLightFixture.height}, fixtureRec, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (texDoor.id > 0) 
                         DrawTexturePro(texDoor, {0.0f, 0.0f, (float)texDoor.width, (float)texDoor.height}, doorRec, {0.0f, 0.0f}, 0.0f, roomTint);
+
+                    //draw scratches on ceiling
+                    Color scratchColor = Fade(DARKGRAY, bulbOn ? 0.65f : 0.55f);
+                    if (roomTint.r < 255) //dimmed state when bulbOff
+                    {
+                        scratchColor = Fade(BLACK, 0.55f);
+                    }
+
+                    DrawLineEx({488.0f, 36.0f}, {514.0f, 46.0f}, 1.5f, scratchColor);
+                    DrawLineEx({494.0f, 50.0f}, {522.0f, 35.0f}, 1.5f, scratchColor);
+                    DrawLineEx({518.0f, 42.0f}, {546.0f, 53.0f}, 1.5f, scratchColor);
+                    DrawLineEx({526.0f, 54.0f}, {548.0f, 39.0f}, 1.5f, scratchColor);
                     
                     //text on wall only appears when bulb turns on
                     if (bulbOn)
@@ -223,11 +255,13 @@ int main(void)
     //--------------------------------------------------------------------------------------
     //Unload textures
     UnloadTexture(texRoom);
+    UnloadTexture(texCarpet);
+    UnloadTexture(texCarpetUp);
     UnloadTexture(texDoor);
     UnloadTexture(texSafe);
     UnloadTexture(texElectricalBox);
     UnloadTexture(texLightFixture);
-    UnloadTexture(texCeilingScratch);
+    //UnloadTexture(texCeilingScratch);
 
     //Unload images
     UnloadImage(pole);
