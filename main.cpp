@@ -6,9 +6,8 @@ Professor: Yan Cui
 
 Game Project Program
 By Group 4:
-- Austin Sinclair
-- Harpuneet Kaur
-Student #: 991 796 841
+- Austin Sinclair (991 796 841)
+- Harpuneet Kaur (991 627 441)
 
 Game Title: Break-Free
 - Raylib Escape Room Game - Point and Click
@@ -42,14 +41,35 @@ int main(void)
     const int screenWidth = 800;
     const int screenHeight = 600;
 
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI);
     InitWindow(screenWidth, screenHeight, "Break-Free - Point-and-Click Escape");
 
     //Loading images:
     //TODO get images loaded and drawn on the screen
-    Image pole = LoadImage("assets/img/pole.png");
-    Image fuse = LoadImage("assets/img/fuse.png");
-    Image key = LoadImage("assets/img/key.png");
-    Image bulb = LoadImage("assets/img/bulb.png");
+    Image pole = LoadImage("assets/imgs/pole.png");
+    Image fuse = LoadImage("assets/imgs/fuse.png");
+    Image key = LoadImage("assets/imgs/key.png");
+    Image bulb = LoadImage("assets/imgs/bulb.png");
+
+    //Room images - using texture because we eventually load to texture from image to draw
+    //tried to make this simpler for myself - can be changed if needed
+    Texture2D texRoom = LoadTexture("assets/imgs/room.png");
+    Texture2D texDoor = LoadTexture("assets/imgs/door.png");
+    Texture2D texSafe = LoadTexture("assets/imgs/locker.png");
+    Texture2D texElectricalBox = LoadTexture("assets/imgs/electrical.png");
+    Texture2D texLightFixture = LoadTexture("assets/imgs/fixture.png");
+    Texture2D texCeilingScratch = LoadTexture("assets/imgs/ceiling.png");
+
+    //rectangle placements
+    Rectangle ceilingRec = {475.0f, 28.0f, 85.0f, 34.0f};
+    Rectangle electricalRec = {185.0f, 232.0f, 82.0f, 102.0f};
+    Rectangle doorRec = {345.0f, 235.0f, 110.0f, 210.0f};
+    Rectangle fixtureRec = {370.0f, 116.0f, 50.0f, 65.0f};
+    Rectangle lockerRec = {500.0f, 232.0f, 82.0f, 102.0f};
+    Rectangle wallTextRec = {460.0f, 350.0f, 120.0f, 40.0f};
+
+    //to test displaying code when bulb's on
+    bool bulbOn = false;
 
     //start on logo load screen
     GameScreen currentScreen = LOGO;
@@ -159,6 +179,29 @@ int main(void)
                 case GAMEPLAY:
                 {
                     //Drawing game assets
+                    ClearBackground(BLACK);
+
+                    //change room color with bulbOn
+                    Color roomTint = bulbOn ? WHITE : GRAY;
+
+                    if (texRoom.id > 0) 
+                        DrawTexturePro(texRoom, {0.0f, 0.0f, (float)texRoom.width, (float)texRoom.height}, {0.0f, 0.0f, (float)screenWidth, (float)screenHeight}, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (texCeilingScratch.id > 0) 
+                        DrawTexturePro(texCeilingScratch, {0.0f, 0.0f, (float)texCeilingScratch.width, (float)texCeilingScratch.height}, ceilingRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (texSafe.id > 0) 
+                        DrawTexturePro(texSafe, {0.0f, 0.0f, (float)texSafe.width, (float)texSafe.height}, lockerRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (texElectricalBox.id > 0) 
+                        DrawTexturePro(texElectricalBox, {0.0f, 0.0f, (float)texElectricalBox.width, (float)texElectricalBox.height}, electricalRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (texLightFixture.id > 0) 
+                        DrawTexturePro(texLightFixture, {0.0f, 0.0f, (float)texLightFixture.width, (float)texLightFixture.height}, fixtureRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    if (texDoor.id > 0) 
+                        DrawTexturePro(texDoor, {0.0f, 0.0f, (float)texDoor.width, (float)texDoor.height}, doorRec, {0.0f, 0.0f}, 0.0f, roomTint);
+                    
+                    //text on wall only appears when bulb turns on
+                    if (bulbOn)
+                    {
+                        DrawText("CODE: 1345", (int)wallTextRec.x + 6, (int)wallTextRec.y + 18, 22, BLACK);
+                    }
 
                     //test circle for clicking
                     DrawCircle(200,200, 10.0f, GRAY);
@@ -166,9 +209,6 @@ int main(void)
 
                 }
             }
-
-            
-
 
             // Draw a distinct white circle for the current mouse location
             DrawCircleV(mousePosition, 5.0f, WHITE);
@@ -181,6 +221,20 @@ int main(void)
 
     // De-Initialization
     //--------------------------------------------------------------------------------------
+    //Unload textures
+    UnloadTexture(texRoom);
+    UnloadTexture(texDoor);
+    UnloadTexture(texSafe);
+    UnloadTexture(texElectricalBox);
+    UnloadTexture(texLightFixture);
+    UnloadTexture(texCeilingScratch);
+
+    //Unload images
+    UnloadImage(pole);
+    UnloadImage(fuse);
+    UnloadImage(key);
+    UnloadImage(bulb);
+
     CloseWindow();         // Close window and OpenGL context
     //--------------------------------------------------------------------------------------
 
