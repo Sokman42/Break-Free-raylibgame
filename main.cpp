@@ -1,9 +1,36 @@
 #include "raylib.h"
 
-#include "raymath.h"
+/*
+PROG33921 - Game Engineering Principles
+Professor: Yan Cui 
 
-// Define the maximum number of positions to store in the trail
+Game Project Program
+By Group 4:
+- Austin Sinclair
+- Harpuneet Kaur
+Student #: 991 796 841
+
+Game Title: Break-Free
+- Raylib Escape Room Game - Point and Click
+
+*/
+
+// Define constants for later use
 #define MAX_TRAIL_LENGTH 30
+
+// Defining necessary classes
+//------------------------------------------------------------------------------------
+//Inventory class uses booleans to determine if items have been obtained
+class Inventory {
+    public:
+    bool hasPole = false;
+    bool hasBulb = false;
+    bool hasFuse = false;
+    bool hasKey = false;
+};
+
+//Enum for screen handling
+typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, GOODENDING, BADENDING} GameScreen;
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -13,12 +40,21 @@ int main(void)
     // Initialization
     //--------------------------------------------------------------------------------------
     const int screenWidth = 800;
-    const int screenHeight = 450;
+    const int screenHeight = 600;
 
-    InitWindow(screenWidth, screenHeight, "raylib [shapes] example - mouse trail");
+    InitWindow(screenWidth, screenHeight, "Break-Free - Point-and-Click Escape");
 
-    // Array to store the history of mouse positions (our fixed-size queue)
-    Vector2 trailPositions[MAX_TRAIL_LENGTH] = { 0 };
+    //Loading images:
+    //TODO get images loaded and drawn on the screen
+    Image pole = LoadImage("assets/img/pole.png");
+    Image fuse = LoadImage("assets/img/fuse.png");
+    Image key = LoadImage("assets/img/key.png");
+    Image bulb = LoadImage("assets/img/bulb.png");
+
+    //start on logo load screen
+    GameScreen currentScreen = LOGO;
+
+    int framesCounter = 0;
 
     SetTargetFPS(60);
     //--------------------------------------------------------------------------------------
@@ -28,49 +64,116 @@ int main(void)
     {
         // Update
         //----------------------------------------------------------------------------------
+
         Vector2 mousePosition = GetMousePosition();
 
-        // Shift all existing positions backward by one slot in the array
-        // The last element (the oldest position) is dropped
-        for (int i = MAX_TRAIL_LENGTH - 1; i > 0; i--)
+
+        //Handle multiple screens
+        switch (currentScreen)
         {
-            trailPositions[i] = trailPositions[i - 1];
+            //Load logo screen, use frames to count seconds for transition to title page
+            case LOGO:
+            {
+                framesCounter++;
+                if (framesCounter > 10) {
+                    currentScreen = TITLE;
+                }
+            } break;
+
+            //Load title screen, display title, instructions, and premise
+            case TITLE:
+            {
+
+                if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    currentScreen = GAMEPLAY;
+                }
+            } break;
+
+            //Load gameplay screen. Handle timer, and all game logic
+            case GAMEPLAY:
+            {
+
+                //Determine if time ran out or if user opens door, decide on ending screen
+                if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    currentScreen = GOODENDING;
+                }
+            } break;
+
+            //Load good ending if player opens the door in time
+            case GOODENDING:
+            {
+
+                if( IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    currentScreen = TITLE;
+                }
+            } break;
+            //Load bad ending screen if player runs out of time
+            case BADENDING:
+            {
+
+                if( IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    currentScreen = TITLE;
+                }
+            } break;
+            default: break;
         }
 
-        // Store the new, current mouse position at the start of the array (Index 0)
-        trailPositions[0] = mousePosition;
         //----------------------------------------------------------------------------------
 
         // Draw
         //----------------------------------------------------------------------------------
         BeginDrawing();
 
-            ClearBackground(BLACK);
+            ClearBackground(GOLD);
 
-            // Draw the trail by looping through the history array
-            for (int i = 0; i < MAX_TRAIL_LENGTH; i++)
-            {
-                // Ensure we skip drawing if the array hasn't been fully filled on startup
-                if ((trailPositions[i].x != 0.0f) || (trailPositions[i].y != 0.0f))
+            //Handle different drawings based on current screen
+            switch(currentScreen) {
+
+                //Quickly displays company and logo, loads into title
+                case LOGO:
                 {
-                    // Calculate relative trail strength (ratio is near 1.0 for new, near 0.0 for old)
-                    float ratio = (float)(MAX_TRAIL_LENGTH - i)/MAX_TRAIL_LENGTH;
+                    DrawText("A game by - Puzzle Maniacs", 125, 200, 40, DARKGRAY);
+                    DrawText("Loading...", 350, 300, 20, DARKGRAY);
+                } break;
 
-                    // Fade effect: oldest positions are more transparent
-                    // Fade (color, alpha) - alpha is 0.5 to 1.0 based on ratio
-                    Color trailColor = Fade(SKYBLUE, ratio*0.5f + 0.5f);
+                //Title screen shows game name, instructions, and how to begin playing
+                case TITLE:
+                {
+                    DrawRectangle(0, 0, screenWidth, screenHeight, MAROON);
+                    DrawRectangle(90, 290, 615, 150, DARKBROWN);
+                    DrawText("Break-Free", 225, 100, 60, WHITE);
+                    DrawText("Instructions: ", 325, 300, 20, LIME);
+                    DrawText("- You are trapped in a room! Find a key to open the door and escape!", 100, 330, 18, LIME);
+                    DrawText("- use the mouse to click - interact with objects in the room!", 100, 350, 18, LIME);
+                    DrawText("- click to drag items from your inventory", 100, 370, 18, LIME);
+                    DrawText("- while holding an item, let go over an object to use the item.", 100, 390, 18, LIME);
+                    DrawText("- press the 'H' key for hints - escape before the timer runs out!", 100, 410, 18, LIME);
 
-                    // Size effect: oldest positions are smaller
-                    float trailRadius = 15.0f*ratio;
+                    //TESTING - TODO: implement images for inventory and drag them onto an object 
+                    // ImageDrawImage(&pole, );
 
-                    DrawCircleV(trailPositions[i], trailRadius, trailColor);
+                    DrawText("Left-Click or Press Enter to Start the Game!", 50, screenHeight - 125, 30, LIGHTGRAY);
+                } break;
+
+                //Main gameplay screen, all game assets will be drawn here
+                case GAMEPLAY:
+                {
+                    //Drawing game assets
+
+                    //test circle for clicking
+                    DrawCircle(200,200, 10.0f, GRAY);
+
+
                 }
             }
 
-            // Draw a distinct white circle for the current mouse position (Index 0)
-            DrawCircleV(mousePosition, 15.0f, WHITE);
+            
 
-            DrawText("Move the mouse to see the trail effect!", 10, screenHeight - 30, 20, LIGHTGRAY);
+
+            // Draw a distinct white circle for the current mouse location
+            DrawCircleV(mousePosition, 5.0f, WHITE);
+
+            
 
         EndDrawing();
         //----------------------------------------------------------------------------------
