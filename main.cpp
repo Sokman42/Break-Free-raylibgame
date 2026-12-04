@@ -72,15 +72,23 @@ int main(void)
     Rectangle wallTextRec = {460.0f, 350.0f, 120.0f, 40.0f};
 
     //to test displaying code when bulb's on
-    bool bulbOn = true;
+    bool bulbOn = false;
 
     //to test changing carpet image when carpet clicked
     bool carpetTouched = false;
+
+    //tracks whether player has unlocked/opened the exit door
+    bool doorOpened = false;
+
+    //5-minute escape timer in seconds
+    const float startTimeSeconds = 20.0f;
+    float timeRemaining = startTimeSeconds; 
 
     //start on logo load screen
     GameScreen currentScreen = LOGO;
 
     int framesCounter = 0;
+    
 
     SetTargetFPS(60);
     //--------------------------------------------------------------------------------------
@@ -118,8 +126,7 @@ int main(void)
             //Load gameplay screen. Handle timer, and all game logic
             case GAMEPLAY:
             {
-
-                //
+                //mouse click for carpet
                 if (!carpetTouched && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
                     if (CheckCollisionPointRec(mousePosition, carpetRec)) {
                         carpetTouched = true;
@@ -129,8 +136,20 @@ int main(void)
                 }
 
                 //Determine if time ran out or if user opens door, decide on ending screen
-                if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    currentScreen = GOODENDING;
+                //if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                //    currentScreen = GOODENDING;
+                //}
+
+                //player fails to escape
+                if(!doorOpened){
+                    //game timer
+                    timeRemaining -= GetFrameTime();
+
+                    if(timeRemaining <= 0.0f) {
+                        timeRemaining = 0.0f;
+                        currentScreen = BADENDING;
+                        break;
+                    }
                 }
             } break;
 
@@ -238,7 +257,25 @@ int main(void)
                     //test circle for clicking
                     DrawCircle(200,200, 10.0f, GRAY);
 
+                    //Timer
+                    int totalSeconds = (int)timeRemaining;
+                    int minutes = totalSeconds / 60;
+                    int seconds = totalSeconds % 60;
+                    Color timerColor = (timeRemaining <= 15.0f) ? RED : RAYWHITE;
 
+                    DrawText(TextFormat("TIME LEFT: %02d:%02d", minutes, seconds), screenWidth - 210, 18, 22, timerColor);
+
+                } break;
+
+                //Bad ending screen - player didn't escape
+                case BADENDING:
+                {
+                    if(timeRemaining <= 0.0f && !doorOpened) {
+                        DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
+                        DrawText("TIME'S UP", 95, 160, 38, RED);
+                        DrawText("The clock hit zero before you could open the door.", 95, 225, 22, LIGHTGRAY);
+                        DrawText("Left-Click or Press Enter to Try Again", 95, 260, 22, LIGHTGRAY);
+                    }
                 }
             }
 
