@@ -15,7 +15,8 @@ Game Title: Break-Free
 */
 
 // Define constants for later use
-#define MAX_TRAIL_LENGTH 30
+
+
 
 // Defining necessary classes
 //------------------------------------------------------------------------------------
@@ -31,6 +32,9 @@ class Inventory {
 //Enum for screen handling
 typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, GOODENDING, BADENDING} GameScreen;
 
+//Enum for dragging inventory items
+enum SelectedItem { NONE = 0, POLE, BULB, FUSE, KEY };
+
 //------------------------------------------------------------------------------------
 // Program main entry point
 //------------------------------------------------------------------------------------
@@ -45,11 +49,11 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "Break-Free - Point-and-Click Escape");
 
     //Loading images:
-    //TODO get images loaded and drawn on the screen
-    Image pole = LoadImage("assets/imgs/pole.png");
-    Image fuse = LoadImage("assets/imgs/fuse.png");
-    Image key = LoadImage("assets/imgs/key.png");
-    Image bulb = LoadImage("assets/imgs/bulb.png");
+    //Inventory images:
+    Texture2D texPole = LoadTexture("assets/imgs/pole.png");
+    Texture2D texBulb = LoadTexture("assets/imgs/bulb.png");
+    Texture2D texFuse = LoadTexture("assets/imgs/fuse.png");
+    Texture2D texKey = LoadTexture("assets/imgs/key.png");
 
     //Room images - using texture because we eventually load to texture from image to draw
     //tried to make this simpler for myself - can be changed if needed
@@ -70,12 +74,34 @@ int main(void)
     Rectangle fixtureRec = {370.0f, 116.0f, 50.0f, 65.0f};
     Rectangle lockerRec = {500.0f, 232.0f, 82.0f, 102.0f};
     Rectangle wallTextRec = {460.0f, 350.0f, 120.0f, 40.0f};
+    Rectangle ceilingRec = {475.0f, 28.0f, 90.0f, 40.0f};
+    //Used for finding pole, not just displaying
+    Rectangle clickableCarpetRec = {100.0f, 460.0f, 600.0f, 125.0f };
+
+    //rectangle inventory placements
+    Rectangle poleRec = {35.0f, 235.0f, 70.0f, 70.0f};
+    Rectangle bulbRec = {35.0f, 327.0f, 70.0f, 70.0f};
+    Rectangle fuseRec = {35.0f, 419.0f, 70.0f, 70.0f};
+    Rectangle keyRec  = {35.0f, 143.0f, 70.0f, 70.0f};
+
+
+    //Game logic initialize
+    Inventory* inv = new Inventory();
+    SelectedItem selectedItem = NONE;
+    bool showDialog = false;
+    const char* dialogText = "";
+
+    bool powerOn = false;
+    bool bulbInstalled = false;
 
     //to test displaying code when bulb's on
-    bool bulbOn = true;
+    bool bulbOn = false;
 
     //to test changing carpet image when carpet clicked
     bool carpetTouched = false;
+
+    //Victory boolean
+    bool escaped = false;
 
     //start on logo load screen
     GameScreen currentScreen = LOGO;
@@ -93,6 +119,10 @@ int main(void)
 
         Vector2 mousePosition = GetMousePosition();
 
+        if(showDialog && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            showDialog = false;
+        }
+
 
         //Handle multiple screens
         switch (currentScreen)
@@ -101,7 +131,7 @@ int main(void)
             case LOGO:
             {
                 framesCounter++;
-                if (framesCounter > 10) {
+                if (framesCounter > 120) {
                     currentScreen = TITLE;
                 }
             } break;
@@ -119,19 +149,159 @@ int main(void)
             case GAMEPLAY:
             {
 
-                //
-                if (!carpetTouched && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    if (CheckCollisionPointRec(mousePosition, carpetRec)) {
-                        carpetTouched = true;
 
-                        //logic for adding pole to inventory or making pole visible
+                //Click handling logic. Show sepcific dialog when clicking on specific items
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    //CLICK CARPET
+                    if (!carpetTouched) {
+                        if (CheckCollisionPointRec(mousePosition, clickableCarpetRec)) {
+                            carpetTouched = true;
+                            dialogText = "You lift the carpet and find a long pole. Could be useful.";
+                            showDialog = true;
+
+                            //logic for adding pole to inventory or making pole visible
+                            inv->hasPole = true;
+                        }
+                    }
+                    //CLICK ELECTRICAL BOX
+                    if (CheckCollisionPointRec(mousePosition, electricalRec)) {
+                        dialogText = "The electrical box seems to be missing a fuse...",
+                        showDialog = true;
+                    }
+                    //CLICK DOOR
+                    if (CheckCollisionPointRec(mousePosition, doorRec)) {
+                        dialogText = "The door is locked... I need a key to escape!",
+                        showDialog = true;
+                    }
+                    //CLICK LIGHT FIXTURE
+                    //Different conditions for state of room power and bulb installation
+                    if (CheckCollisionPointRec(mousePosition, fixtureRec)) {
+                        if(bulbInstalled && !powerOn) {
+                            dialogText = "The bulb is in correctly, but there is no power...",
+                            showDialog = true;
+                        }
+                        else if(!bulbInstalled && !powerOn) {
+                            dialogText = "An empty light fixture. If only I had a spare bulb...",
+                            showDialog = true;
+                        }
+                        else if(!bulbInstalled && powerOn) {
+                            dialogText = "Looks like it's getting power, but it needs a bulb.",
+                            showDialog = true;
+                        }
+                        //both bulb and power are working
+                        else {
+                            dialogText = "The light is on! I think I can see better now.",
+                            showDialog = true;
+                        }
+                    }
+                    //CLICK SAFE
+                    //Testing to turn power on and off
+                    if (CheckCollisionPointRec(mousePosition, lockerRec)) {
+                        //TEMP LIGHT SWITCH FOR TESTING
+                        if(!powerOn) {
+                            powerOn = true;
+                        }
+                        else {
+                            powerOn = false;
+                        }
+                        dialogText = "A safe. Something valuable must be inside. ",
+                        showDialog = true;
+                    }
+                    //CLICK CEILING
+                    if (CheckCollisionPointRec(mousePosition, ceilingRec)) {
+                        dialogText = "The ceiling looks worn. I need something long to reach it.";
+                        showDialog = true;
+                    }
+
+                    //Click handling for INVENTORY ITEMS
+                    if (inv->hasPole && CheckCollisionPointRec(mousePosition, poleRec)) {
+                        selectedItem = POLE;
+                    }
+                    if (inv->hasBulb && CheckCollisionPointRec(mousePosition, bulbRec)) {
+                        selectedItem = BULB;
+                    }
+                    if (inv->hasFuse && CheckCollisionPointRec(mousePosition, fuseRec)) {
+                        selectedItem = FUSE;
+                    }
+                    if (inv->hasKey && CheckCollisionPointRec(mousePosition, keyRec)) {
+                        selectedItem = KEY;
+                    }
+                    
+
+                    //USING ITEMS
+                    //With pole selected
+                    //Using pole on ceiling marks. Gain lightbulb, discard pole
+                    if (selectedItem == POLE) {
+                        if (CheckCollisionPointRec(mousePosition, ceilingRec)) {
+                            dialogText = "I hit the ceiling with the pole and a light bulb fell out!";
+                            showDialog = true;
+                            inv->hasBulb = true;
+                            inv->hasPole = false;
+
+                            selectedItem = NONE;
+                        }
+                    }
+
+                    //With Bulb Selected
+                    //Using bulb on light fixture installs the bulb, discard bulb
+                    if (selectedItem == BULB) {
+                        if (CheckCollisionPointRec(mousePosition, fixtureRec)) {
+                            dialogText = "I installed the light bulb.";
+                            showDialog = true;
+                            inv->hasBulb = false;
+                            bulbInstalled = true;
+
+                            selectedItem = NONE;
+                        }
+                    }
+
+                    //TODO 
+                    //With Fuse selected
+                    //Using fuse on electrical box restores power, discard fuse
+                    if (selectedItem == FUSE) {
+                        if (CheckCollisionPointRec(mousePosition, electricalRec)) {
+                            dialogText = "I carefully installed the fuse.";
+                            showDialog = true;
+                            inv->hasFuse = false;
+
+                            selectedItem = NONE;
+                        }
+                    }
+
+
+                    //TODO
+                    //With Key selected
+                    //Using key on door unlocks the room - Player Breaks Free!
+                    if (selectedItem == KEY) {
+                        if (CheckCollisionPointRec(mousePosition, doorRec)) {
+                            dialogText = "The key unlocked the door! I can finally escape!";
+                            showDialog = true;
+                            //Clearing inventory
+                            inv->hasKey = false;
+                            selectedItem = NONE;
+                        }
                     }
                 }
 
-                //Determine if time ran out or if user opens door, decide on ending screen
-                if (IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    currentScreen = GOODENDING;
+                //Unselecting item
+                if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+                    selectedItem = NONE;
                 }
+                if (bulbInstalled && powerOn) {
+                    bulbOn = true;
+                } else {
+                    bulbOn = false;
+                }
+                
+
+                //TODO finalize ending logic
+                // Determine if time ran out or if user opens door, decide on ending screen
+                // if (escaped == true) {
+                //     currentScreen = GOODENDING;
+                // }
+                // if (escaped = false && timerLimitReached) {
+                //     currentScreen = BADENDING;
+                // }
             } break;
 
             //Load good ending if player opens the door in time
@@ -175,14 +345,15 @@ int main(void)
                 case TITLE:
                 {
                     DrawRectangle(0, 0, screenWidth, screenHeight, MAROON);
-                    DrawRectangle(90, 290, 615, 150, DARKBROWN);
+                    DrawRectangle(90, 290, 615, 170, DARKBROWN);
                     DrawText("Break-Free", 225, 100, 60, WHITE);
                     DrawText("Instructions: ", 325, 300, 20, LIME);
                     DrawText("- You are trapped in a room! Find a key to open the door and escape!", 100, 330, 18, LIME);
-                    DrawText("- use the mouse to click - interact with objects in the room!", 100, 350, 18, LIME);
-                    DrawText("- click to drag items from your inventory", 100, 370, 18, LIME);
-                    DrawText("- while holding an item, let go over an object to use the item.", 100, 390, 18, LIME);
-                    DrawText("- press the 'H' key for hints - escape before the timer runs out!", 100, 410, 18, LIME);
+                    DrawText("- left click mouse to interact - right-click to unselect item.", 100, 350, 18, LIME);
+                    DrawText("- left click to hold an item and drag it with the mouse", 100, 370, 18, LIME);
+                    DrawText("- left click while holding an item to try using it on an object", 100, 390, 18, LIME);
+                    DrawText("- extra line", 100, 410, 18, LIME);
+                    DrawText("- press the 'H' key for hints - escape before the timer runs out!", 100, 430, 18, LIME);
 
                     //TESTING - TODO: implement images for inventory and drag them onto an object 
                     // ImageDrawImage(&pole, );
@@ -228,6 +399,54 @@ int main(void)
                     DrawLineEx({494.0f, 50.0f}, {522.0f, 35.0f}, 1.5f, scratchColor);
                     DrawLineEx({518.0f, 42.0f}, {546.0f, 53.0f}, 1.5f, scratchColor);
                     DrawLineEx({526.0f, 54.0f}, {548.0f, 39.0f}, 1.5f, scratchColor);
+
+                    //Drawing Inventory Bar
+                    DrawRectangle(20, 100, 100, 400, RAYWHITE);
+                    DrawRectangle(26, 106, 88, 388, LIGHTGRAY);
+                    DrawText("Inventory", 30, 110, 16, BLACK);
+                    DrawLineEx({20.0f, 132.0f}, {120.0f, 132.0f}, 2.0f, BLACK);
+                    DrawLineEx({20.0f, 224.0f}, {120.0f, 224.0f}, 3.0f, RAYWHITE);
+                    DrawLineEx({20.0f, 316.0f}, {120.0f, 316.0f}, 3.0f, RAYWHITE);
+                    DrawLineEx({20.0f, 408.0f}, {120.0f, 408.0f}, 3.0f, RAYWHITE);
+
+                    if(inv->hasPole) {
+                        DrawTexturePro(texPole, {0.0f, 0.0f, (float)texPole.width, (float)texPole.height}, poleRec, {0.0f, 0.0f}, 0.0f, WHITE);
+                    }
+                    if(inv->hasBulb) {
+                        DrawTexturePro(texBulb, {0.0f, 0.0f, (float)texBulb.width, (float)texBulb.height}, bulbRec, {0.0f, 0.0f}, 0.0f, WHITE);
+                    }
+                    if(inv->hasFuse) {
+                        DrawTexturePro(texFuse, {0.0f, 0.0f, (float)texFuse.width, (float)texFuse.height}, fuseRec, {0.0f, 0.0f}, 0.0f, WHITE);
+                    }
+                    if(inv->hasKey) {
+                        DrawTexturePro(texKey, {0.0f, 0.0f, (float)texFuse.width, (float)texFuse.height}, keyRec, {0.0f, 0.0f}, 0.0f, WHITE);
+                    }
+
+                    //Handle drawing draggable inventory items
+                    if (selectedItem == POLE) {
+                        Rectangle draggable = {mousePosition.x -35, mousePosition.y - 35, 70, 70};
+
+                        DrawTexturePro(texPole, {0.0f, 0.0f, (float)texPole.width, (float)texPole.height}, draggable, {0.0f, 0.0f}, 0, WHITE);
+                    }
+                    //Handle drawing draggable inventory items
+                    if (selectedItem == BULB) {
+                        Rectangle draggable = {mousePosition.x -35, mousePosition.y - 35, 70, 70};
+
+                        DrawTexturePro(texBulb, {0.0f, 0.0f, (float)texBulb.width, (float)texBulb.height}, draggable, {0.0f, 0.0f}, 0, WHITE);
+                    }
+                    //Handle drawing draggable inventory items
+                    if (selectedItem == FUSE) {
+                        Rectangle draggable = {mousePosition.x -35, mousePosition.y - 35, 70, 70};
+
+                        DrawTexturePro(texFuse, {0.0f, 0.0f, (float)texFuse.width, (float)texFuse.height}, draggable, {0.0f, 0.0f}, 0, WHITE);
+                    }
+                    //Handle drawing draggable inventory items
+                    if (selectedItem == KEY) {
+                        Rectangle draggable = {mousePosition.x -35, mousePosition.y - 35, 70, 70};
+
+                        DrawTexturePro(texKey, {0.0f, 0.0f, (float)texKey.width, (float)texKey.height}, draggable, {0.0f, 0.0f}, 0, WHITE);
+                    }
+
                     
                     //text on wall only appears when bulb turns on
                     if (bulbOn)
@@ -235,10 +454,14 @@ int main(void)
                         DrawText("CODE: 1345", (int)wallTextRec.x + 6, (int)wallTextRec.y + 18, 22, BLACK);
                     }
 
-                    //test circle for clicking
-                    DrawCircle(200,200, 10.0f, GRAY);
 
-
+                    //Handle drawing dialog box
+                    if (showDialog) {
+                        DrawRectangle(120, 470, 650, 100, Fade(DARKGRAY, 0.8f));
+                        DrawRectangleLinesEx({120, 470, 650, 100}, 3.0f, WHITE);
+                        DrawText(dialogText, 140, 500, 20, WHITE);
+                        DrawText("Left-Click to continue", 560, 540, 12, LIGHTGRAY);
+                    }
                 }
             }
 
@@ -264,10 +487,10 @@ int main(void)
     //UnloadTexture(texCeilingScratch);
 
     //Unload images
-    UnloadImage(pole);
-    UnloadImage(fuse);
-    UnloadImage(key);
-    UnloadImage(bulb);
+    UnloadTexture(texPole);
+    UnloadTexture(texFuse);
+    UnloadTexture(texKey);
+    UnloadTexture(texBulb);
 
     CloseWindow();         // Close window and OpenGL context
     //--------------------------------------------------------------------------------------
