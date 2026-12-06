@@ -214,7 +214,7 @@ int main(void)
             if(timeRemaining <= 0.0f) {
                 timeRemaining = 0.0f;
                 currentScreen = BADENDING;  //if user fails to open door
-                break;
+                continue;
             }
         }
 
@@ -545,7 +545,7 @@ int main(void)
                     }
 
                     //hint
-                    if(IsKeyPressed(KEY_H)) {
+                    if(IsKeyPressed(KEY_TAB)) {
                         screenHintText = "Colored digits should be in the order of colors.";
                         showSafeHint = true;
                     }
@@ -881,12 +881,10 @@ int main(void)
                 //Bad ending screen - player didn't escape
                 case BADENDING:
                 {
-                    if(timeRemaining <= 0.0f && !escaped) {
-                        DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
-                        DrawText("TIME'S UP", 95, 160, 38, RED);
-                        DrawText("The clock hit zero before you could open the door.", 95, 225, 22, LIGHTGRAY);
-                        DrawText("Left-Click or Press Enter to Try Again", 95, 260, 22, LIGHTGRAY);
-                    }
+                    DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
+                    DrawText("TIME'S UP", 95, 160, 38, RED);
+                    DrawText("The clock hit zero before you could open the door.", 95, 225, 22, LIGHTGRAY);
+                    DrawText("Left-Click or Press Enter to Try Again", 95, 260, 22, LIGHTGRAY);  
                 } break;
             }
 
