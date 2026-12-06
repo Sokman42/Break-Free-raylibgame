@@ -789,7 +789,7 @@ int main(void)
                     DrawText("For hint, press TAB", 265, 372, 18, LIGHTGRAY);
 
                     if (riddleWrongFeedback) {
-                        DrawText("Incorrect answer - try again!", 265, 372, 18, RED);
+                        DrawText("Incorrect answer - try again!", 265, 352, 18, RED);
                     }
 
                     DrawText("Right-Click to go back to the room", 245, 425, 16, LIGHTGRAY);
