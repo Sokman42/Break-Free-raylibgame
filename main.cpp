@@ -122,6 +122,11 @@ int main(void)
     Texture2D texElectricalBox = LoadTexture("assets/imgs/electrical.png");
     Texture2D texLightFixture = LoadTexture("assets/imgs/fixture.png");
 
+    //Image for Good End - using Texture
+    Texture2D texGoodEnd = LoadTexture("assets/imgs/goodend.png");
+    //Convert texture to rectangle for placement
+    Rectangle goodEndRec = {0.0f, 0.0f, 800.0f, 600.0f};
+
     //rectangle placements
     Rectangle carpetRec = {0.0f, 420.0f, 800.0f, 180.0f};
     Rectangle electricalRec = {185.0f, 232.0f, 82.0f, 102.0f};
@@ -183,6 +188,7 @@ int main(void)
         Vector2 mousePosition = GetMousePosition();
 
         //game timer
+        //Also handles Bad Ending Screen Switching
         if(!escaped && (currentScreen == GAMEPLAY || currentScreen == FUSERIDDLE)){
             timeRemaining -= GetFrameTime();
 
@@ -312,7 +318,7 @@ int main(void)
                         //Using pole on ceiling marks. Gain lightbulb, discard pole
                         if (selectedItem == POLE) {
                             if (CheckCollisionPointRec(mousePosition, ceilingRec)) {
-                                dialogText = "I hit the ceiling with the pole and a light bulb and a fuse fell out!";
+                                dialogText = "I hit the ceiling with the pole. A lightbulb and fuse fall out!";
                                 showDialog = true;
                                 inv->hasBulb = true;
                                 inv->hasPole = false;
@@ -359,6 +365,7 @@ int main(void)
                                 //Clearing inventory
                                 inv->hasKey = false;
                                 selectedItem = NONE;
+                                escaped = true;
                             }
                         }
                     }
@@ -381,14 +388,10 @@ int main(void)
                     showDialog = true;
                 }
 
-                //TODO finalize ending logic
-                // Determine if time ran out or if user opens door, decide on ending screen
-                // if (escaped == true) {
-                //     currentScreen = GOODENDING;
-                // }
-                // if (escaped = false && timerLimitReached) {
-                //     currentScreen = BADENDING;
-                // }
+                //Navigate to Good Ending if player successfully opens door
+                if (escaped) {
+                    currentScreen = GOODENDING;
+                }
             } break;
 
             //Riddle screen when player drags the fuse over to electrical socket
@@ -444,15 +447,17 @@ int main(void)
             case GOODENDING:
             {
                 if( IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    //reset timer and booleans and return to title
+                    //return to title
+                    currentScreen = TITLE;
+                    //reset timer and other game-states
                     timeRemaining = startTimeSeconds;
                     powerOn = false;
                     bulbInstalled = false;
                     selectedItem = NONE;
                     carpetTouched = false;
                     escaped = false;
-                    currentScreen = TITLE;
                     dialogText = "";
+                    showDialog = false;
                     hintToggle = 0;
                     riddleWrongFeedback = false;
                     riddleInput[0] = '\0';
@@ -468,15 +473,17 @@ int main(void)
             case BADENDING:
             {
                 if( IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    //reset timer and return to title
+                    //return to title
+                    currentScreen = TITLE;
+                    //reset timer and other game-states
                     timeRemaining = startTimeSeconds;
                     powerOn = false;
                     bulbInstalled = false;
                     selectedItem = NONE;
                     carpetTouched = false;
                     escaped = false;
-                    currentScreen = TITLE;
                     dialogText = "";
+                    showDialog = false;
                     hintToggle = 0;
                     riddleWrongFeedback = false;
                     riddleInput[0] = '\0';
@@ -665,6 +672,22 @@ int main(void)
                     DrawText(TextFormat("TIME LEFT: %02d:%02d", minutes, seconds), screenWidth - 210, 18, 22, timerColor);
                 } break;
 
+                //Good ending screen - player escapes and has won the game! Congrats!
+                case GOODENDING:
+                {
+                    DrawTexturePro(texGoodEnd,  {0.0f, 0.0f, (float)texGoodEnd.width, (float)texGoodEnd.height}, goodEndRec, {0.0f, 0.0f}, 0, WHITE);
+                    DrawText("Congratulations! You escaped!", 130, 100, 36, BLACK);
+                    DrawText("Enjoy your freedom.", 270, 140, 26, BLACK);
+                    DrawText("Thanks for playing! We hope to see you again! :)", 100, 200, 26, BLACK);
+                    //Recalculate time for ending scope
+                    int totalSeconds = (int)timeRemaining;
+                    int minutes = totalSeconds / 60;
+                    int seconds = totalSeconds % 60;
+                    DrawText(
+                        TextFormat("You escaped in %02d:%02d", minutes, seconds, "!" ), 150, 240, 26, BLACK
+                    );
+                } break;
+
                 //Bad ending screen - player didn't escape
                 case BADENDING:
                 {
@@ -674,7 +697,7 @@ int main(void)
                         DrawText("The clock hit zero before you could open the door.", 95, 225, 22, LIGHTGRAY);
                         DrawText("Left-Click or Press Enter to Try Again", 95, 260, 22, LIGHTGRAY);
                     }
-                }
+                } break;
             }
 
             // Draw a distinct white circle for the current mouse location
