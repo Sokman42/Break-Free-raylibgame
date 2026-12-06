@@ -72,7 +72,7 @@ const char* getNextHint(
 
     //Stage 5: light is on and code appears but safe not opened
     if (bulbOn && !inv.hasKey) {
-        return "What could the numbers be used for? Tried the safe?";
+        return "What could the numbers be used for? Maybe the safe?";
     }
 
     //Stage 6: has key, ready to unlock door
@@ -414,8 +414,8 @@ int main(void)
                     bulbOn = false;
                 }
                 
-                //cycle to next hint when pressing H
-                if (IsKeyPressed(KEY_H)) {
+                //cycle to next hint when pressing TAB
+                if (IsKeyPressed(KEY_TAB)) {
                     dialogText = getNextHint(*inv, carpetTouched, bulbInstalled, bulbOn, hintToggle);
                     showDialog = true;
                 }
@@ -440,7 +440,7 @@ int main(void)
                 }
 
                 if (showRiddleHint && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    showRiddleHint = true;
+                    showRiddleHint = false;
                 }
                 else {
                     int key = GetCharPressed();
@@ -648,11 +648,11 @@ int main(void)
                     DrawText("Break-Free", 225, 100, 60, WHITE);
                     DrawText("Instructions: ", 325, 300, 20, LIME);
                     DrawText("- You are trapped in a room! Find a key to open the door and escape!", 100, 330, 18, LIME);
-                    DrawText("- left click mouse to interact - right-click to unselect item.", 100, 350, 18, LIME);
+                    DrawText("- left click mouse to interact with objects in the room", 100, 350, 18, LIME);
                     DrawText("- left click to hold an item and drag it with the mouse", 100, 370, 18, LIME);
                     DrawText("- left click while holding an item to try using it on an object", 100, 390, 18, LIME);
-                    DrawText("- extra line", 100, 410, 18, LIME);
-                    DrawText("- press the 'H' key for hints - escape before the timer runs out!", 100, 430, 18, LIME);
+                    DrawText("- right click while holding an item to put it down", 100, 410, 18, LIME);
+                    DrawText("- press the 'TAB' key for hints - escape before the timer runs out!", 100, 430, 18, LIME);
 
                     DrawText("Left-Click or Press Enter to Start the Game!", 50, screenHeight - 125, 30, LIGHTGRAY);
                 } break;
