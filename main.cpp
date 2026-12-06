@@ -30,7 +30,7 @@ class Inventory {
 };
 
 //Enum for screen handling
-typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, FUSERIDDLE, GOODENDING, BADENDING} GameScreen;
+typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, FUSERIDDLE, SAFECODE, GOODENDING, BADENDING} GameScreen;
 
 //Enum for dragging inventory items
 enum SelectedItem { NONE = 0, POLE, BULB, FUSE, KEY };
@@ -72,7 +72,7 @@ const char* getNextHint(
 
     //Stage 5: light is on and code appears but safe not opened
     if (bulbOn && !inv.hasKey) {
-        return "Tried that code on the safe yet?";
+        return "What could the numbers be used for? Tried the safe?";
     }
 
     //Stage 6: has key, ready to unlock door
@@ -91,6 +91,15 @@ bool isCorrectRiddleAnswer(const char input[]) {
            input[3] == 'h' &&
            input[4] == 't' &&
            input[5] == '\0';
+}
+
+//verify safe code
+bool isCorrectSafeCode(const char input[]) {
+    return input[0] == '1' &&
+           input[1] == '3' &&
+           input[2] == '7' &&
+           input[3] == '5' &&
+           input[4] == '\0';
 }
 
 //------------------------------------------------------------------------------------
@@ -149,6 +158,16 @@ int main(void)
     bool riddleWrongFeedback = false;
     char riddleInput[32] = "";
     int riddleLetterCount = 0;
+    bool showRiddleHint = false;
+
+    //Safe code & input
+    Rectangle safeInputRec = {230.0f, 295.0f, 340.0f, 42.0f};
+    bool safeWrongFeedback = false;
+    char safeInput[16] = "";
+    int safeLetterCount = 0;
+    bool safeUnlocked = false;
+    bool showSafeHint = false;
+    const char* screenHintText = "";
 
     //Game logic initialize
     Inventory* inv = new Inventory();
@@ -189,7 +208,7 @@ int main(void)
 
         //game timer
         //Also handles Bad Ending Screen Switching
-        if(!escaped && (currentScreen == GAMEPLAY || currentScreen == FUSERIDDLE)){
+        if(!escaped && (currentScreen == GAMEPLAY || currentScreen == FUSERIDDLE || currentScreen == SAFECODE)){
             timeRemaining -= GetFrameTime();
 
             if(timeRemaining <= 0.0f) {
@@ -283,8 +302,22 @@ int main(void)
                         //CLICK SAFE
                         //Testing to turn power on and off
                         if (CheckCollisionPointRec(mousePosition, lockerRec)) {
-                            dialogText = "A safe. Something valuable must be inside. ",
-                            showDialog = true;
+                            if (safeUnlocked) {
+                                dialogText = "The safe is already open.";
+                                showDialog = true;
+                            }
+                            else if (!powerOn) {
+                                dialogText = "A safe. Something valuable must be inside. ",
+                                showDialog = true;
+                            }
+                            else {
+                                safeWrongFeedback = false;
+                                safeInput[0] = '\0';
+                                safeLetterCount = 0;
+                                selectedItem = NONE;
+                                currentScreen = SAFECODE;
+                            }
+                            
                         }
                         //CLICK CEILING
                         if (CheckCollisionPointRec(mousePosition, ceilingRec)) {
@@ -355,7 +388,6 @@ int main(void)
                         }
 
 
-                        //TODO
                         //With Key selected
                         //Using key on door unlocks the room - Player Breaks Free!
                         if (selectedItem == KEY) {
@@ -397,49 +429,127 @@ int main(void)
             //Riddle screen when player drags the fuse over to electrical socket
             case FUSERIDDLE:
             {
-                int key = GetCharPressed();
-                while (key > 0) {
-                    if (key >= 'A' && key <= 'Z') {
-                        key = key + ('a' - 'A');
-                    }
-
-                    if ((key >= 32) && (key <= 125) && (riddleLetterCount < 20)) {
-                        riddleInput[riddleLetterCount] = (char)key;
-                        riddleInput[riddleLetterCount + 1] = '\0';
-                        riddleLetterCount++;
-                        riddleWrongFeedback = false;
-                    }
-
-                    key = GetCharPressed();
-                }
-
-                if (IsKeyPressed(KEY_BACKSPACE) && riddleLetterCount > 0) {
-                    riddleLetterCount--;
-                    riddleInput[riddleLetterCount] = '\0';
-                    riddleWrongFeedback = false;
-                }
-
-                if (IsKeyPressed(KEY_ENTER)) {
-                    if (isCorrectRiddleAnswer(riddleInput)) {
-                        riddleWrongFeedback = false;
-                        riddleInput[0] = '\0';
-                        riddleLetterCount = 0;
-
-                        inv->hasFuse = false;
-                        powerOn = true;
-                        bulbOn = (bulbInstalled && powerOn);
-                        dialogText = "You installed the fuse and restored power!";
-                        showDialog = true;
-                        currentScreen = GAMEPLAY;
-                    }
-                    else {
-                        riddleWrongFeedback = true;
-                    }
-                }
-
+                
                 if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
                     riddleWrongFeedback = false;
+                    showRiddleHint = false;
+                    riddleInput[0] = '\0';
+                    riddleLetterCount = 0;
                     currentScreen = GAMEPLAY;
+                    break;
+                }
+
+                if (showRiddleHint && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    showRiddleHint = true;
+                }
+                else {
+                    int key = GetCharPressed();
+                    while (key > 0) {
+                        if (key >= 'A' && key <= 'Z') {
+                            key = key + ('a' - 'A');
+                        }
+
+                        if ((key >= 32) && (key <= 125) && (riddleLetterCount < 20)) {
+                            riddleInput[riddleLetterCount] = (char)key;
+                            riddleInput[riddleLetterCount + 1] = '\0';
+                            riddleLetterCount++;
+                            riddleWrongFeedback = false;
+                        }
+
+                        key = GetCharPressed();
+                    }
+
+                    if (IsKeyPressed(KEY_BACKSPACE) && riddleLetterCount > 0) {
+                        riddleLetterCount--;
+                        riddleInput[riddleLetterCount] = '\0';
+                        riddleWrongFeedback = false;
+                    }
+
+                    if (IsKeyPressed(KEY_ENTER)) {
+                        if (isCorrectRiddleAnswer(riddleInput)) {
+                            riddleWrongFeedback = false;
+                            riddleInput[0] = '\0';
+                            riddleLetterCount = 0;
+
+                            inv->hasFuse = false;
+                            powerOn = true;
+                            bulbOn = (bulbInstalled && powerOn);
+                            dialogText = "You installed the fuse and restored power!";
+                            showDialog = true;
+                            currentScreen = GAMEPLAY;
+                        }
+                        else {
+                            riddleWrongFeedback = true;
+                        }
+                    }
+
+                    if(IsKeyPressed(KEY_TAB)) {
+                        screenHintText = "The answer is light.";
+                        showRiddleHint = true;
+                    }
+                }   
+            } break;
+
+            case SAFECODE:
+            {
+                if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+                    safeWrongFeedback = false;
+                    showSafeHint = false;
+                    safeInput[0] = '\0';
+                    safeLetterCount = 0;
+                    currentScreen = GAMEPLAY;
+                    break;
+                }
+
+                if (showSafeHint && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    showSafeHint = false;
+                }
+                else {
+                    int key = GetCharPressed();
+                    while (key > 0) {
+                        if (key >= 'A' && key <= 'Z') {
+                            key = key + ('a' - 'A');
+                        }
+
+                        if ((key >= '0') && (key <= '9') && (safeLetterCount < 8)) {
+                            safeInput[safeLetterCount] = (char)key;
+                            safeInput[safeLetterCount + 1] = '\0';
+                            safeLetterCount++;
+                            safeWrongFeedback = false;
+                        }
+
+                        key = GetCharPressed();
+                    }
+
+                    if (IsKeyPressed(KEY_BACKSPACE) && safeLetterCount > 0) {
+                        safeLetterCount--;
+                        safeInput[safeLetterCount] = '\0';
+                        safeWrongFeedback = false;
+                    }
+
+                    if (IsKeyPressed(KEY_ENTER)) {
+                        if (isCorrectSafeCode(safeInput)) {
+                            safeWrongFeedback = false;
+                            safeInput[0] = '\0';
+                            safeLetterCount = 0;
+                            safeUnlocked = true;
+
+                            inv->hasKey = true;
+                            dialogText = "The safe is open and you found a key!";
+                            showDialog = true;
+                            currentScreen = GAMEPLAY;
+                        }
+                        else {
+                            safeWrongFeedback = true;
+                        }
+                    }
+
+                    //hint
+                    if(IsKeyPressed(KEY_H)) {
+                        screenHintText = "Colored digits should be in the order of colors.";
+                        showSafeHint = true;
+                    }
+
                 }
             } break;
 
@@ -462,6 +572,13 @@ int main(void)
                     riddleWrongFeedback = false;
                     riddleInput[0] = '\0';
                     riddleLetterCount = 0;
+                    safeWrongFeedback = false;
+                    safeInput[0] = '\0';
+                    safeLetterCount = 0;
+                    safeUnlocked = false;
+                    showRiddleHint = false;
+                    showSafeHint = false;
+                    screenHintText = "";
                     //reset full inventory in-case items were unused
                     inv->hasPole = false;
                     inv->hasBulb = false;
@@ -488,6 +605,13 @@ int main(void)
                     riddleWrongFeedback = false;
                     riddleInput[0] = '\0';
                     riddleLetterCount = 0;
+                    safeWrongFeedback = false;
+                    safeInput[0] = '\0';
+                    safeLetterCount = 0;
+                    safeUnlocked = false;
+                    showRiddleHint = false;
+                    showSafeHint = false;
+                    screenHintText = "";
                     //reset full inventory in-case items were unused
                     inv->hasPole = false;
                     inv->hasBulb = false;
@@ -621,7 +745,10 @@ int main(void)
                     //text on wall only appears when bulb turns on
                     if (bulbOn)
                     {
-                        DrawText("1345", (int)wallTextRec.x + 6, (int)wallTextRec.y + 18, 22, BLACK);
+                        DrawText("1", 155, 165, 24, MAROON);
+                        DrawText("3", 635, 120, 24, BLUE);
+                        DrawText("7", 295, 385, 24, DARKGREEN);
+                        DrawText("5", 645, 365, 24, DARKBROWN);
                     }
 
 
@@ -659,17 +786,77 @@ int main(void)
                     DrawRectangleLinesEx(riddleInputRec, 2.0f, riddleWrongFeedback ? RED : GOLD);
                     DrawText(TextFormat("%s_", riddleInput), (int)riddleInputRec.x + 14, (int)riddleInputRec.y + 11, 22, GOLD);
 
+                    DrawText("For hint, press TAB", 265, 372, 18, LIGHTGRAY);
+
                     if (riddleWrongFeedback) {
                         DrawText("Incorrect answer - try again!", 265, 372, 18, RED);
                     }
 
                     DrawText("Right-Click to go back to the room", 245, 425, 16, LIGHTGRAY);
 
+                    //Handle drawing dialog box
+                    if (showRiddleHint) {
+                        DrawRectangle(120, 470, 650, 100, Fade(DARKGRAY, 0.8f));
+                        DrawRectangleLinesEx({120, 470, 650, 100}, 3.0f, WHITE);
+                        DrawText(screenHintText, 140, 500, 20, WHITE);
+                        DrawText("Left-Click to continue", 560, 540, 12, LIGHTGRAY);
+                    }  
+
                     int totalSeconds = (int)timeRemaining;
                     int minutes = totalSeconds / 60;
                     int seconds = totalSeconds % 60;
                     Color timerColor = (timeRemaining <= 15.0f) ? RED : RAYWHITE;
                     DrawText(TextFormat("TIME LEFT: %02d:%02d", minutes, seconds), screenWidth - 210, 18, 22, timerColor);
+                } break;
+
+                //Safe Code Screen - player opening safe
+                case SAFECODE:
+                {
+                    DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
+                    DrawRectangle(95, 110, 610, 360, DARKGRAY);
+                    DrawRectangleLinesEx({95, 110, 610, 360}, 3.0f, ORANGE);  
+                    
+                    DrawText("SAFE COMBINATION", 230, 138, 28, GOLD);
+                    DrawText("Enter the code you spotted in the room.", 145, 195, 20, RAYWHITE);
+                    DrawText("Type the digits and press Enter:", 145, 272, 18, LIGHTGRAY);
+
+                    //Color order indicators
+                    int circleY = 242;
+                    int startCircleX = 325;
+                    int circleSpacing = 50;
+                    float circleRadius = 11.0f;
+
+                    Color orderColors[4] = {MAROON, BLUE, DARKGREEN, DARKBROWN};
+                    for (int i = 0; i < 4; i++) {
+                        int cx = startCircleX + i * circleSpacing;
+                        DrawCircle(cx, circleY, circleRadius, orderColors[i]);
+                        DrawCircleLines(cx, circleY, circleRadius, BLACK);
+                    }
+
+                    DrawRectangleRec(safeInputRec, BLACK);
+                    DrawRectangleLinesEx(safeInputRec, 2.0f, safeWrongFeedback ? RED : GOLD);
+                    DrawText(TextFormat("%s_", safeInput), (int)safeInputRec.x + 14, (int)safeInputRec.y + 11, 22, GOLD);
+
+                    if (safeWrongFeedback) {
+                        DrawText("Wrong code - try again!", 265, 372, 18, RED);
+                    }
+
+                    DrawText("Right-Click to go back to the room", 245, 425, 16, LIGHTGRAY);
+                    
+                    //Handle drawing dialog box
+                    if (showSafeHint) {
+                        DrawRectangle(120, 470, 650, 100, Fade(DARKGRAY, 0.8f));
+                        DrawRectangleLinesEx({120, 470, 650, 100}, 3.0f, WHITE);
+                        DrawText(screenHintText, 140, 500, 20, WHITE);    
+                        DrawText("Left-Click to continue", 560, 540, 12, LIGHTGRAY);
+                    }  
+
+                    int totalSeconds = (int)timeRemaining;
+                    int minutes = totalSeconds / 60;
+                    int seconds = totalSeconds % 60;
+                    Color timerColor = (timeRemaining <= 15.0f) ? RED : RAYWHITE;
+                    DrawText(TextFormat("TIME LEFT: %02d:%02d", minutes, seconds), screenWidth - 210, 18, 22, timerColor);
+
                 } break;
 
                 //Good ending screen - player escapes and has won the game! Congrats!
@@ -680,7 +867,10 @@ int main(void)
                     DrawText("Enjoy your freedom.", 270, 140, 26, BLACK);
                     DrawText("Thanks for playing! We hope to see you again! :)", 100, 200, 26, BLACK);
                     //Recalculate time for ending scope
-                    int totalSeconds = (int)timeRemaining;
+                    int totalSeconds = (int)(startTimeSeconds - timeRemaining);
+                    if(totalSeconds < 0) {
+                        totalSeconds = 0;
+                    }
                     int minutes = totalSeconds / 60;
                     int seconds = totalSeconds % 60;
                     DrawText(
@@ -719,6 +909,7 @@ int main(void)
     UnloadTexture(texSafe);
     UnloadTexture(texElectricalBox);
     UnloadTexture(texLightFixture);
+    UnloadTexture(texGoodEnd);
 
     //Unload images
     UnloadTexture(texPole);
