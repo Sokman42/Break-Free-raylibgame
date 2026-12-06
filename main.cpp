@@ -30,10 +30,68 @@ class Inventory {
 };
 
 //Enum for screen handling
-typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, GOODENDING, BADENDING} GameScreen;
+typedef enum GameScreen { LOGO = 0, TITLE, GAMEPLAY, FUSERIDDLE, GOODENDING, BADENDING} GameScreen;
 
 //Enum for dragging inventory items
 enum SelectedItem { NONE = 0, POLE, BULB, FUSE, KEY };
+
+//Hint System
+const char* getNextHint(
+    const Inventory& inv, 
+    bool carpetTouched, 
+    bool bulbInstalled,
+    bool bulbOn,
+    int& hintToggle) 
+{
+
+    //Stage 1: No pole and carpet not checked yet
+    if (!inv.hasPole && !carpetTouched) {
+        if (hintToggle == 0) {
+            hintToggle = 1;
+            return "Try and see if you can find a pole.";
+        }
+
+        hintToggle = 0;
+        return "Try looking under the carpet.";
+    }
+
+    //Stage 2: Has pole, still needs bulb and fuse
+    if (inv.hasPole && !inv.hasBulb && !bulbInstalled) {
+        return "Reach up toward those scratches on the ceiling.";
+    }
+
+    //Stage 3: has bulb but isn't installed it yet
+    if (inv.hasBulb && !bulbInstalled) {
+        return "Try putting the bulb in the light fixture.";
+    }
+
+    //Stage 4: bulb is installed still needs power
+    if (bulbInstalled && !bulbOn && inv.hasFuse) { 
+        return "Use the fuse and electrical box to get power flowing";
+    }
+
+    //Stage 5: light is on and code appears but safe not opened
+    if (bulbOn && !inv.hasKey) {
+        return "Tried that code on the safe yet?";
+    }
+
+    //Stage 6: has key, ready to unlock door
+    if (inv.hasKey) {
+        return "You've got the key - time to open the door.";
+    }
+
+    return "Check what you haven't interacted with yet.";
+};
+
+//verify riddle answer
+bool isCorrectRiddleAnswer(const char input[]) {
+    return input[0] == 'l' &&
+           input[1] == 'i' &&
+           input[2] == 'g' &&
+           input[3] == 'h' &&
+           input[4] == 't' &&
+           input[5] == '\0';
+}
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -55,8 +113,7 @@ int main(void)
     Texture2D texFuse = LoadTexture("assets/imgs/fuse.png");
     Texture2D texKey = LoadTexture("assets/imgs/key.png");
 
-    //Room images - using texture because we eventually load to texture from image to draw
-    //tried to make this simpler for myself - can be changed if needed
+    //Room images - using texture 
     Texture2D texRoom = LoadTexture("assets/imgs/room.png");
     Texture2D texCarpet = LoadTexture("assets/imgs/carpet.png");
     Texture2D texCarpetUp = LoadTexture("assets/imgs/carpet2.png");
@@ -64,10 +121,8 @@ int main(void)
     Texture2D texSafe = LoadTexture("assets/imgs/locker.png");
     Texture2D texElectricalBox = LoadTexture("assets/imgs/electrical.png");
     Texture2D texLightFixture = LoadTexture("assets/imgs/fixture.png");
-    //Texture2D texCeilingScratch = LoadTexture("assets/imgs/ceiling.png");
 
     //rectangle placements
-    //Rectangle ceilingRec = {475.0f, 28.0f, 85.0f, 34.0f};
     Rectangle carpetRec = {0.0f, 420.0f, 800.0f, 180.0f};
     Rectangle electricalRec = {185.0f, 232.0f, 82.0f, 102.0f};
     Rectangle doorRec = {345.0f, 235.0f, 110.0f, 210.0f};
@@ -84,6 +139,11 @@ int main(void)
     Rectangle fuseRec = {35.0f, 419.0f, 70.0f, 70.0f};
     Rectangle keyRec  = {35.0f, 143.0f, 70.0f, 70.0f};
 
+    //Fuse riddle & input
+    Rectangle riddleInputRec = {230.0f, 295.0f, 340.0f, 42.0f};
+    bool riddleWrongFeedback = false;
+    char riddleInput[32] = "";
+    int riddleLetterCount = 0;
 
     //Game logic initialize
     Inventory* inv = new Inventory();
@@ -93,21 +153,16 @@ int main(void)
 
     bool powerOn = false;
     bool bulbInstalled = false;
-
-    //to test code when bulb's on
+    bool carpetTouched = false; //user touched carpet
     bool bulbOn = false;
-
-    //to test changing carpet image when carpet clicked
-    bool carpetTouched = false;
 
     //Victory boolean
     bool escaped = false;
 
-    //tracks whether player has unlocked/opened the exit door
-    bool doorOpened = false;
+    int hintToggle = 0; //for hints
 
     //5-minute escape timer in seconds
-    const float startTimeSeconds = 20.0f;
+    const float startTimeSeconds = 300.0f;
     float timeRemaining = startTimeSeconds; 
 
     //start on logo load screen
@@ -127,6 +182,16 @@ int main(void)
 
         Vector2 mousePosition = GetMousePosition();
 
+        //game timer
+        if(!escaped && (currentScreen == GAMEPLAY || currentScreen == FUSERIDDLE)){
+            timeRemaining -= GetFrameTime();
+
+            if(timeRemaining <= 0.0f) {
+                timeRemaining = 0.0f;
+                currentScreen = BADENDING;  //if user fails to open door
+                break;
+            }
+        }
 
         //Handle multiple screens
         switch (currentScreen)
@@ -175,7 +240,12 @@ int main(void)
                         }
                         //CLICK ELECTRICAL BOX
                         if (CheckCollisionPointRec(mousePosition, electricalRec)) {
-                            dialogText = "The electrical box seems to be missing a fuse...",
+                            if (powerOn) {
+                                dialogText = "The fuse is in place and power is humming.";
+                            }
+                            else {
+                                dialogText = "The electrical box seems to be missing a fuse...";
+                            }
                             showDialog = true;
                         }
                         //CLICK DOOR
@@ -207,13 +277,6 @@ int main(void)
                         //CLICK SAFE
                         //Testing to turn power on and off
                         if (CheckCollisionPointRec(mousePosition, lockerRec)) {
-                            //TEMP LIGHT SWITCH FOR TESTING
-                            if(!powerOn) {
-                                powerOn = true;
-                            }
-                            else {
-                                powerOn = false;
-                            }
                             dialogText = "A safe. Something valuable must be inside. ",
                             showDialog = true;
                         }
@@ -249,10 +312,11 @@ int main(void)
                         //Using pole on ceiling marks. Gain lightbulb, discard pole
                         if (selectedItem == POLE) {
                             if (CheckCollisionPointRec(mousePosition, ceilingRec)) {
-                                dialogText = "I hit the ceiling with the pole and a light bulb fell out!";
+                                dialogText = "I hit the ceiling with the pole and a light bulb and a fuse fell out!";
                                 showDialog = true;
                                 inv->hasBulb = true;
                                 inv->hasPole = false;
+                                inv->hasFuse = true;
 
                                 selectedItem = NONE;
                             }
@@ -270,17 +334,17 @@ int main(void)
                                 selectedItem = NONE;
                             }
                         }
-
-                        //TODO 
+ 
                         //With Fuse selected
                         //Using fuse on electrical box restores power, discard fuse
                         if (selectedItem == FUSE) {
                             if (CheckCollisionPointRec(mousePosition, electricalRec)) {
-                                dialogText = "I carefully installed the fuse.";
-                                showDialog = true;
-                                inv->hasFuse = false;
+                                riddleWrongFeedback = false;
+                                riddleInput[0] = '\0';
+                                riddleLetterCount = 0;
 
                                 selectedItem = NONE;
+                                currentScreen = FUSERIDDLE;
                             }
                         }
 
@@ -310,19 +374,12 @@ int main(void)
                 } else {
                     bulbOn = false;
                 }
-
-                //player fails to escape
-                if(!doorOpened){
-                    //game timer
-                    timeRemaining -= GetFrameTime();
-
-                    if(timeRemaining <= 0.0f) {
-                        timeRemaining = 0.0f;
-                        currentScreen = BADENDING;
-                        break;
-                    }
-                }
                 
+                //cycle to next hint when pressing H
+                if (IsKeyPressed(KEY_H)) {
+                    dialogText = getNextHint(*inv, carpetTouched, bulbInstalled, bulbOn, hintToggle);
+                    showDialog = true;
+                }
 
                 //TODO finalize ending logic
                 // Determine if time ran out or if user opens door, decide on ending screen
@@ -332,6 +389,55 @@ int main(void)
                 // if (escaped = false && timerLimitReached) {
                 //     currentScreen = BADENDING;
                 // }
+            } break;
+
+            //Riddle screen when player drags the fuse over to electrical socket
+            case FUSERIDDLE:
+            {
+                int key = GetCharPressed();
+                while (key > 0) {
+                    if (key >= 'A' && key <= 'Z') {
+                        key = key + ('a' - 'A');
+                    }
+
+                    if ((key >= 32) && (key <= 125) && (riddleLetterCount < 20)) {
+                        riddleInput[riddleLetterCount] = (char)key;
+                        riddleInput[riddleLetterCount + 1] = '\0';
+                        riddleLetterCount++;
+                        riddleWrongFeedback = false;
+                    }
+
+                    key = GetCharPressed();
+                }
+
+                if (IsKeyPressed(KEY_BACKSPACE) && riddleLetterCount > 0) {
+                    riddleLetterCount--;
+                    riddleInput[riddleLetterCount] = '\0';
+                    riddleWrongFeedback = false;
+                }
+
+                if (IsKeyPressed(KEY_ENTER)) {
+                    if (isCorrectRiddleAnswer(riddleInput)) {
+                        riddleWrongFeedback = false;
+                        riddleInput[0] = '\0';
+                        riddleLetterCount = 0;
+
+                        inv->hasFuse = false;
+                        powerOn = true;
+                        bulbOn = (bulbInstalled && powerOn);
+                        dialogText = "You installed the fuse and restored power!";
+                        showDialog = true;
+                        currentScreen = GAMEPLAY;
+                    }
+                    else {
+                        riddleWrongFeedback = true;
+                    }
+                }
+
+                if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+                    riddleWrongFeedback = false;
+                    currentScreen = GAMEPLAY;
+                }
             } break;
 
             //Load good ending if player opens the door in time
@@ -344,7 +450,13 @@ int main(void)
                     bulbInstalled = false;
                     selectedItem = NONE;
                     carpetTouched = false;
+                    escaped = false;
                     currentScreen = TITLE;
+                    dialogText = "";
+                    hintToggle = 0;
+                    riddleWrongFeedback = false;
+                    riddleInput[0] = '\0';
+                    riddleLetterCount = 0;
                     //reset full inventory in-case items were unused
                     inv->hasPole = false;
                     inv->hasBulb = false;
@@ -362,7 +474,13 @@ int main(void)
                     bulbInstalled = false;
                     selectedItem = NONE;
                     carpetTouched = false;
+                    escaped = false;
                     currentScreen = TITLE;
+                    dialogText = "";
+                    hintToggle = 0;
+                    riddleWrongFeedback = false;
+                    riddleInput[0] = '\0';
+                    riddleLetterCount = 0;
                     //reset full inventory in-case items were unused
                     inv->hasPole = false;
                     inv->hasBulb = false;
@@ -405,9 +523,6 @@ int main(void)
                     DrawText("- extra line", 100, 410, 18, LIME);
                     DrawText("- press the 'H' key for hints - escape before the timer runs out!", 100, 430, 18, LIME);
 
-                    //TESTING - TODO: implement images for inventory and drag them onto an object 
-                    // ImageDrawImage(&pole, );
-
                     DrawText("Left-Click or Press Enter to Start the Game!", 50, screenHeight - 125, 30, LIGHTGRAY);
                 } break;
 
@@ -427,8 +542,6 @@ int main(void)
                         DrawTexturePro(texRoom, {0.0f, 0.0f, (float)texRoom.width, (float)texRoom.height}, {0.0f, 0.0f, (float)screenWidth, (float)screenHeight}, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (activeCarpet.id > 0) 
                         DrawTexturePro(activeCarpet, {0.0f, 0.0f, (float)activeCarpet.width, (float)activeCarpet.height}, carpetRec, {0.0f, 0.0f}, 0.0f, roomTint);
-                    //if (texCeilingScratch.id > 0) 
-                    //    DrawTexturePro(texCeilingScratch, {0.0f, 0.0f, (float)texCeilingScratch.width, (float)texCeilingScratch.height}, ceilingRec, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (texSafe.id > 0) 
                         DrawTexturePro(texSafe, {0.0f, 0.0f, (float)texSafe.width, (float)texSafe.height}, lockerRec, {0.0f, 0.0f}, 0.0f, roomTint);
                     if (texElectricalBox.id > 0) 
@@ -469,7 +582,7 @@ int main(void)
                         DrawTexturePro(texFuse, {0.0f, 0.0f, (float)texFuse.width, (float)texFuse.height}, fuseRec, {0.0f, 0.0f}, 0.0f, WHITE);
                     }
                     if(inv->hasKey) {
-                        DrawTexturePro(texKey, {0.0f, 0.0f, (float)texFuse.width, (float)texFuse.height}, keyRec, {0.0f, 0.0f}, 0.0f, WHITE);
+                        DrawTexturePro(texKey, {0.0f, 0.0f, (float)texKey.width, (float)texKey.height}, keyRec, {0.0f, 0.0f}, 0.0f, WHITE);
                     }
 
                     //Handle drawing draggable inventory items
@@ -501,7 +614,7 @@ int main(void)
                     //text on wall only appears when bulb turns on
                     if (bulbOn)
                     {
-                        DrawText("CODE: 1345", (int)wallTextRec.x + 6, (int)wallTextRec.y + 18, 22, BLACK);
+                        DrawText("1345", (int)wallTextRec.x + 6, (int)wallTextRec.y + 18, 22, BLACK);
                     }
 
 
@@ -523,10 +636,39 @@ int main(void)
 
                 } break;
 
+                //Riddle screen - player installing fuse
+                case FUSERIDDLE:
+                {
+                    DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
+                    DrawRectangle(95, 110, 610, 360, DARKGRAY);
+                    DrawRectangleLinesEx({95, 110, 610, 360}, 3.0f, ORANGE);  
+                    
+                    DrawText("ELECTRICAL BOX RIDDLE", 215, 138, 28, GOLD);
+                    DrawText("I can fill a room, yet take up no space.", 145, 195, 20, RAYWHITE);
+                    DrawText("Flip the switch and I chase the dark away.", 145, 225, 20, RAYWHITE);
+                    DrawText("Type your answer and press Enter:", 145, 272, 18, LIGHTGRAY);
+
+                    DrawRectangleRec(riddleInputRec, BLACK);
+                    DrawRectangleLinesEx(riddleInputRec, 2.0f, riddleWrongFeedback ? RED : GOLD);
+                    DrawText(TextFormat("%s_", riddleInput), (int)riddleInputRec.x + 14, (int)riddleInputRec.y + 11, 22, GOLD);
+
+                    if (riddleWrongFeedback) {
+                        DrawText("Incorrect answer - try again!", 265, 372, 18, RED);
+                    }
+
+                    DrawText("Right-Click to go back to the room", 245, 425, 16, LIGHTGRAY);
+
+                    int totalSeconds = (int)timeRemaining;
+                    int minutes = totalSeconds / 60;
+                    int seconds = totalSeconds % 60;
+                    Color timerColor = (timeRemaining <= 15.0f) ? RED : RAYWHITE;
+                    DrawText(TextFormat("TIME LEFT: %02d:%02d", minutes, seconds), screenWidth - 210, 18, 22, timerColor);
+                } break;
+
                 //Bad ending screen - player didn't escape
                 case BADENDING:
                 {
-                    if(timeRemaining <= 0.0f && !doorOpened) {
+                    if(timeRemaining <= 0.0f && !escaped) {
                         DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
                         DrawText("TIME'S UP", 95, 160, 38, RED);
                         DrawText("The clock hit zero before you could open the door.", 95, 225, 22, LIGHTGRAY);
@@ -554,7 +696,6 @@ int main(void)
     UnloadTexture(texSafe);
     UnloadTexture(texElectricalBox);
     UnloadTexture(texLightFixture);
-    //UnloadTexture(texCeilingScratch);
 
     //Unload images
     UnloadTexture(texPole);
